@@ -25,17 +25,43 @@
       width: 150px;
     }
 
-    select {
-      padding: 10px;
-      margin-top: 10px;
-      border-radius: 8px;
-    }
-
     canvas {
       max-width: 90%;
       margin-top: 20px;
       background: #1e293b;
       border-radius: 10px;
+    }
+
+    select {
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+
+    /* 🔘 POMPA */
+    #pompaControl button {
+      font-size: 20px;
+      padding: 15px 25px;
+      margin: 10px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .btnOn {
+      background: linear-gradient(45deg, #22c55e, #16a34a);
+      color: white;
+    }
+
+    .btnOff {
+      background: linear-gradient(45deg, #ef4444, #dc2626);
+      color: white;
+    }
+
+    .active {
+      transform: scale(1.1);
+      box-shadow: 0 0 15px lime;
     }
   </style>
 </head>
@@ -44,13 +70,23 @@
 
 <h2>🌱 Smart Mushroom IoT PRO</h2>
 
+<!-- CARD -->
 <div class="card"><h4>Suhu</h4><h2 id="suhu">--</h2></div>
 <div class="card"><h4>Kelembapan</h4><h2 id="hum">--</h2></div>
 <div class="card"><h4>Tegangan</h4><h2 id="volt">--</h2></div>
 <div class="card"><h4>Daya</h4><h2 id="daya">--</h2></div>
 
+<!-- 🔘 KONTROL POMPA -->
+<h3>Kontrol Pompa</h3>
+
+<div id="pompaControl">
+  <button onclick="setPompa(1)" class="btnOn">💧 ON</button>
+  <button onclick="setPompa(0)" class="btnOff">⛔ OFF</button>
+</div>
+
+<h2 id="statusPompa">OFF</h2>
+
 <!-- FILTER -->
-<br>
 <select id="filter" onchange="loadHistory()">
   <option value="20">20 Data</option>
   <option value="50">50 Data</option>
@@ -58,11 +94,11 @@
 </select>
 
 <!-- REALTIME -->
-<h3>📊 Realtime</h3>
+<h3>📊 Grafik Realtime</h3>
 <canvas id="chartRealtime"></canvas>
 
 <!-- HISTORI -->
-<h3>📈 Histori</h3>
+<h3>📈 Grafik Histori</h3>
 <canvas id="chartHistory"></canvas>
 
 <script>
@@ -72,6 +108,7 @@ var firebaseConfig = {
   databaseURL: "https://PROJECT-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "PROJECT",
 };
+
 firebase.initializeApp(firebaseConfig);
 var db = firebase.database();
 
@@ -177,6 +214,38 @@ function loadHistory() {
     chartHistory.update();
   });
 }
+
+// ======================
+// KONTROL POMPA
+// ======================
+function setPompa(val) {
+  db.ref("kontrol").set({ pompa: val });
+}
+
+// ======================
+// STATUS POMPA REALTIME
+// ======================
+db.ref("kontrol/pompa").on("value", function(snapshot) {
+  let status = snapshot.val();
+
+  let text = document.getElementById("statusPompa");
+  let btnOn = document.querySelector(".btnOn");
+  let btnOff = document.querySelector(".btnOff");
+
+  if (status == 1) {
+    text.innerText = "💧 ON";
+    text.style.color = "lime";
+
+    btnOn.classList.add("active");
+    btnOff.classList.remove("active");
+  } else {
+    text.innerText = "⛔ OFF";
+    text.style.color = "red";
+
+    btnOff.classList.add("active");
+    btnOn.classList.remove("active");
+  }
+});
 
 // load awal
 loadHistory();
