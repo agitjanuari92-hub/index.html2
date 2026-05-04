@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Mushroom IoT PRO</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      background: #0f172a;
+      color: white;
+    }
+
+    .card {
+      background: #1e293b;
+      padding: 15px;
+      margin: 10px;
+      border-radius: 10px;
+      display: inline-block;
+      width: 150px;
+    }
+
+    select {
+      padding: 10px;
+      margin-top: 10px;
+      border-radius: 8px;
+    }
+
+    canvas {
+      max-width: 90%;
+      margin-top: 20px;
+      background: #1e293b;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+<h2>🌱 Smart Mushroom IoT PRO</h2>
+
+<div class="card"><h4>Suhu</h4><h2 id="suhu">--</h2></div>
+<div class="card"><h4>Kelembapan</h4><h2 id="hum">--</h2></div>
+<div class="card"><h4>Tegangan</h4><h2 id="volt">--</h2></div>
+<div class="card"><h4>Daya</h4><h2 id="daya">--</h2></div>
+
+<!-- FILTER -->
+<br>
+<select id="filter" onchange="loadHistory()">
+  <option value="20">20 Data</option>
+  <option value="50">50 Data</option>
+  <option value="100">100 Data</option>
+</select>
+
+<!-- REALTIME -->
+<h3>📊 Realtime</h3>
+<canvas id="chartRealtime"></canvas>
+
+<!-- HISTORI -->
+<h3>📈 Histori</h3>
+<canvas id="chartHistory"></canvas>
+
+<script>
+var firebaseConfig = {
+  apiKey: "API_KEY",
+  authDomain: "PROJECT.firebaseapp.com",
+  databaseURL: "https://PROJECT-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "PROJECT",
+};
+firebase.initializeApp(firebaseConfig);
+var db = firebase.database();
+
+// ======================
+// REALTIME CHART
+// ======================
+var rtLabels = [], rtSuhu = [], rtHum = [], rtVolt = [];
+
+var chartRealtime = new Chart(document.getElementById("chartRealtime"), {
+  type: 'line',
+  data: {
+    labels: rtLabels,
+    datasets: [
+      { label: 'Suhu', data: rtSuhu, borderColor: 'red' },
+      { label: 'Kelembapan', data: rtHum, borderColor: 'blue' },
+      { label: 'Tegangan', data: rtVolt, borderColor: 'yellow' }
+    ]
+  }
+});
+
+// ======================
+// REALTIME DATA
+// ======================
+db.ref("sensor").on("value", snap => {
+  let d = snap.val();
+  if (!d) return;
+
+  let suhu = d.suhu ?? 0;
+  let hum = d.kelembapan ?? 0;
+  let volt = d.tegangan ?? 0;
+  let arus = d.arus ?? 0;
+
+  let daya = volt * arus;
+
+  document.getElementById("suhu").innerText = suhu + " °C";
+  document.getElementById("hum").innerText = hum + " %";
+  document.getElementById("volt").innerText = volt + " V";
+  document.getElementById("daya").innerText = daya.toFixed(2) + " W";
+
+  let waktu = new Date().toLocaleTimeString();
+
+  if (rtLabels.length > 10) {
+    rtLabels.shift();
+    rtSuhu.shift();
+    rtHum.shift();
+    rtVolt.shift();
+  }
+
+  rtLabels.push(waktu);
+  rtSuhu.push(suhu);
+  rtHum.push(hum);
+  rtVolt.push(volt);
+
+  chartRealtime.update();
+});
+
+// ======================
+// HISTORY CHART
+// ======================
+var chartHistory = new Chart(document.getElementById("chartHistory"), {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [
+      { label: 'Suhu', data: [], borderColor: 'red' },
+      { label: 'Kelembapan', data: [], borderColor: 'blue' },
+      { label: 'Tegangan', data: [], borderColor: 'yellow' },
+      { label: 'Daya (W)', data: [], borderColor: 'lime' }
+    ]
+  }
+});
+
+// ======================
+// LOAD HISTORY
+// ======================
+function loadHistory() {
+  let limit = document.getElementById("filter").value;
+
+  db.ref("history").limitToLast(parseInt(limit)).once("value", snap => {
+
+    let labels = [], suhu = [], hum = [], volt = [], daya = [];
+
+    snap.forEach(child => {
+      let d = child.val();
+      let t = new Date(parseInt(child.key)).toLocaleTimeString();
+
+      let v = d.tegangan ?? 0;
+      let i = d.arus ?? 0;
+
+      labels.push(t);
+      suhu.push(d.suhu ?? 0);
+      hum.push(d.kelembapan ?? 0);
+      volt.push(v);
+      daya.push(v * i);
+    });
+
+    chartHistory.data.labels = labels;
+    chartHistory.data.datasets[0].data = suhu;
+    chartHistory.data.datasets[1].data = hum;
+    chartHistory.data.datasets[2].data = volt;
+    chartHistory.data.datasets[3].data = daya;
+
+    chartHistory.update();
+  });
+}
+
+// load awal
+loadHistory();
+
+</script>
+
+</body>
+</html>
